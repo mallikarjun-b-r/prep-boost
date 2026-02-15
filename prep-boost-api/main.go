@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"embed"
 	"fmt"
 	"log"
 	"net/http"
@@ -18,6 +19,9 @@ import (
 	"github.com/mallikarjunabr/prep-boost/prep-boost-api/internal/service"
 )
 
+//go:embed migrations
+var migrationsFS embed.FS
+
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
@@ -33,12 +37,24 @@ func main() {
 	}
 	defer pool.Close()
 
+	if err := database.RunMigrations(ctx, pool, migrationsFS, "migrations"); err != nil {
+		log.Fatalf("running migrations: %v", err)
+	}
+
 	userRepo := repository.NewPostgresUserRepository(pool)
+	categoryRepo := repository.NewPostgresCategoryRepository(pool)
+	questionRepo := repository.NewPostgresQuestionRepository(pool)
+
 	authService := service.NewAuthService(userRepo, cfg.JWTSecret)
+	categoryService := service.NewCategoryService(categoryRepo)
+	questionService := service.NewQuestionService(questionRepo, categoryRepo)
+
 	authHandler := handler.NewAuthHandler(authService)
 	healthHandler := handler.NewHealthHandler()
+	categoryHandler := handler.NewCategoryHandler(categoryService)
+	questionHandler := handler.NewQuestionHandler(questionService)
 
-	r := router.New(authHandler, healthHandler)
+	r := router.New(authHandler, healthHandler, categoryHandler, questionHandler, cfg.JWTSecret, cfg.AllowedOriginsList())
 
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%d", cfg.Port),

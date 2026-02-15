@@ -4,9 +4,9 @@ import (
 	"github.com/go-chi/cors"
 )
 
-func CORS() cors.Options {
+func CORS(allowedOrigins []string) cors.Options {
 	return cors.Options{
-		AllowedOrigins:   []string{"http://localhost:3000"},
+		AllowedOrigins:   allowedOrigins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type"},
 		ExposedHeaders:   []string{"Link"},
