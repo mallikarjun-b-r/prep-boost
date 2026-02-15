@@ -46,9 +46,19 @@ func TestMain(m *testing.M) {
 		panic("getting connection string: " + err.Error())
 	}
 
-	testPool, err = pgxpool.New(ctx, connStr)
-	if err != nil {
-		panic("creating pool: " + err.Error())
+	// Retry connection to handle port mapping delays (e.g. Rancher Desktop)
+	for i := range 10 {
+		testPool, err = pgxpool.New(ctx, connStr)
+		if err == nil {
+			if pingErr := testPool.Ping(ctx); pingErr == nil {
+				break
+			}
+			testPool.Close()
+		}
+		if i == 9 {
+			panic("creating pool after retries: " + err.Error())
+		}
+		time.Sleep(500 * time.Millisecond)
 	}
 
 	code := m.Run()
