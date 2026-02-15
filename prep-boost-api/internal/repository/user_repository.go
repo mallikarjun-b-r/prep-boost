@@ -29,9 +29,9 @@ func (r *PostgresUserRepository) Create(ctx context.Context, email, hashedPasswo
 	var user model.User
 	err := r.pool.QueryRow(ctx,
 		`INSERT INTO users (email, password) VALUES ($1, $2)
-		 RETURNING id, email, password, created_at, updated_at`,
+		 RETURNING id, email, password, role, created_at, updated_at`,
 		email, hashedPassword,
-	).Scan(&user.ID, &user.Email, &user.Password, &user.CreatedAt, &user.UpdatedAt)
+	).Scan(&user.ID, &user.Email, &user.Password, &user.Role, &user.CreatedAt, &user.UpdatedAt)
 	if err != nil {
 		return model.User{}, fmt.Errorf("creating user: %w", err)
 	}
@@ -41,9 +41,9 @@ func (r *PostgresUserRepository) Create(ctx context.Context, email, hashedPasswo
 func (r *PostgresUserRepository) GetByEmail(ctx context.Context, email string) (model.User, error) {
 	var user model.User
 	err := r.pool.QueryRow(ctx,
-		`SELECT id, email, password, created_at, updated_at FROM users WHERE email = $1`,
+		`SELECT id, email, password, role, created_at, updated_at FROM users WHERE email = $1`,
 		email,
-	).Scan(&user.ID, &user.Email, &user.Password, &user.CreatedAt, &user.UpdatedAt)
+	).Scan(&user.ID, &user.Email, &user.Password, &user.Role, &user.CreatedAt, &user.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return model.User{}, ErrUserNotFound

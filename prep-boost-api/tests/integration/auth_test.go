@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/mallikarjunabr/prep-boost/prep-boost-api/internal/handler"
 	"github.com/mallikarjunabr/prep-boost/prep-boost-api/internal/model"
 	"github.com/mallikarjunabr/prep-boost/prep-boost-api/internal/repository"
@@ -58,6 +59,7 @@ func TestSignupLoginRefreshFlow(t *testing.T) {
 	require.NoError(t, json.NewDecoder(rec.Body).Decode(&user))
 	assert.Equal(t, "integration@test.com", user.Email)
 	assert.NotEmpty(t, user.ID)
+	assert.Equal(t, model.RoleUser, user.Role)
 
 	// Step 2: Login
 	loginBody := `{"email":"integration@test.com","password":"password123"}`
@@ -71,6 +73,10 @@ func TestSignupLoginRefreshFlow(t *testing.T) {
 	require.NoError(t, json.NewDecoder(rec.Body).Decode(&tokens))
 	assert.NotEmpty(t, tokens.AccessToken)
 	assert.NotEmpty(t, tokens.RefreshToken)
+
+	// Verify role claim in access token
+	accessClaims := parseIntegrationToken(t, tokens.AccessToken)
+	assert.Equal(t, "user", accessClaims["role"])
 
 	// Step 3: Refresh
 	refreshBody, _ := json.Marshal(map[string]string{"refresh_token": tokens.RefreshToken})
@@ -146,6 +152,17 @@ func TestRefreshWithInvalidToken(t *testing.T) {
 	r.ServeHTTP(rec, req)
 
 	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+}
+
+func parseIntegrationToken(t *testing.T, tokenString string) jwt.MapClaims {
+	t.Helper()
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (any, error) {
+		return []byte(testJWTSecret), nil
+	})
+	require.NoError(t, err)
+	claims, ok := token.Claims.(jwt.MapClaims)
+	require.True(t, ok)
+	return claims
 }
 
 func TestSignupEmailNormalization(t *testing.T) {

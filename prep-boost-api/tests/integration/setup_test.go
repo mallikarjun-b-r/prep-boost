@@ -30,7 +30,10 @@ func TestMain(m *testing.M) {
 		postgres.WithDatabase("prepboost_test"),
 		postgres.WithUsername("test"),
 		postgres.WithPassword("test"),
-		postgres.WithInitScripts(filepath.Join(migrationsDir, "000001_create_users_table.up.sql")),
+		postgres.WithInitScripts(
+			filepath.Join(migrationsDir, "000001_create_users_table.up.sql"),
+			filepath.Join(migrationsDir, "000002_add_role_to_users.up.sql"),
+		),
 		testcontainers.WithWaitStrategy(
 			wait.ForLog("database system is ready to accept connections").
 				WithOccurrence(2).

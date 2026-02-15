@@ -36,6 +36,7 @@ func TestSignup_Success(t *testing.T) {
 				ID:        "user-123",
 				Email:     email,
 				Password:  hashedPassword,
+				Role:      model.RoleUser,
 				CreatedAt: time.Now(),
 				UpdatedAt: time.Now(),
 			}, nil
@@ -71,6 +72,7 @@ func TestLogin_Success(t *testing.T) {
 				ID:       "user-123",
 				Email:    email,
 				Password: string(hashed),
+				Role:     model.RoleUser,
 			}, nil
 		},
 	}
@@ -86,11 +88,13 @@ func TestLogin_Success(t *testing.T) {
 	accessClaims := parseTestToken(t, tokens.AccessToken)
 	assert.Equal(t, "user-123", accessClaims["sub"])
 	assert.Equal(t, "access", accessClaims["type"])
+	assert.Equal(t, "user", accessClaims["role"])
 
 	// Verify refresh token claims
 	refreshClaims := parseTestToken(t, tokens.RefreshToken)
 	assert.Equal(t, "user-123", refreshClaims["sub"])
 	assert.Equal(t, "refresh", refreshClaims["type"])
+	assert.Equal(t, "user", refreshClaims["role"])
 }
 
 func TestLogin_UserNotFound(t *testing.T) {
@@ -114,6 +118,7 @@ func TestLogin_WrongPassword(t *testing.T) {
 				ID:       "user-123",
 				Email:    email,
 				Password: string(hashed),
+				Role:     model.RoleUser,
 			}, nil
 		},
 	}
@@ -129,7 +134,7 @@ func TestRefresh_Success(t *testing.T) {
 	svc := NewAuthService(repo, testJWTSecret)
 
 	// Generate a valid refresh token
-	refreshToken, err := svc.generateToken("user-123", tokenTypeRefresh, refreshTokenExpiry)
+	refreshToken, err := svc.generateToken("user-123", "user", tokenTypeRefresh, refreshTokenExpiry)
 	require.NoError(t, err)
 
 	tokens, err := svc.Refresh(context.Background(), refreshToken)
@@ -137,6 +142,10 @@ func TestRefresh_Success(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, tokens.AccessToken)
 	assert.NotEmpty(t, tokens.RefreshToken)
+
+	// Verify role claim is preserved
+	accessClaims := parseTestToken(t, tokens.AccessToken)
+	assert.Equal(t, "user", accessClaims["role"])
 }
 
 func TestRefresh_WithAccessToken(t *testing.T) {
@@ -144,7 +153,7 @@ func TestRefresh_WithAccessToken(t *testing.T) {
 	svc := NewAuthService(repo, testJWTSecret)
 
 	// Generate an access token (not refresh)
-	accessToken, err := svc.generateToken("user-123", tokenTypeAccess, accessTokenExpiry)
+	accessToken, err := svc.generateToken("user-123", "user", tokenTypeAccess, accessTokenExpiry)
 	require.NoError(t, err)
 
 	_, err = svc.Refresh(context.Background(), accessToken)
@@ -166,7 +175,7 @@ func TestRefresh_ExpiredToken(t *testing.T) {
 	svc := NewAuthService(repo, testJWTSecret)
 
 	// Generate an already-expired refresh token
-	expiredToken, err := svc.generateToken("user-123", tokenTypeRefresh, -1*time.Hour)
+	expiredToken, err := svc.generateToken("user-123", "user", tokenTypeRefresh, -1*time.Hour)
 	require.NoError(t, err)
 
 	_, err = svc.Refresh(context.Background(), expiredToken)

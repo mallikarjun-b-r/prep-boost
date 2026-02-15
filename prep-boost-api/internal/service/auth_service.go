@@ -67,7 +67,7 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (TokenP
 		return TokenPair{}, ErrInvalidCredentials
 	}
 
-	return s.generateTokenPair(user.ID)
+	return s.generateTokenPair(user.ID, string(user.Role))
 }
 
 func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (TokenPair, error) {
@@ -86,16 +86,21 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (TokenPa
 		return TokenPair{}, ErrInvalidToken
 	}
 
-	return s.generateTokenPair(subject)
+	role, _ := claims["role"].(string)
+	if role == "" {
+		role = string(model.RoleUser)
+	}
+
+	return s.generateTokenPair(subject, role)
 }
 
-func (s *AuthService) generateTokenPair(userID string) (TokenPair, error) {
-	accessToken, err := s.generateToken(userID, tokenTypeAccess, accessTokenExpiry)
+func (s *AuthService) generateTokenPair(userID, role string) (TokenPair, error) {
+	accessToken, err := s.generateToken(userID, role, tokenTypeAccess, accessTokenExpiry)
 	if err != nil {
 		return TokenPair{}, fmt.Errorf("generating access token: %w", err)
 	}
 
-	refreshToken, err := s.generateToken(userID, tokenTypeRefresh, refreshTokenExpiry)
+	refreshToken, err := s.generateToken(userID, role, tokenTypeRefresh, refreshTokenExpiry)
 	if err != nil {
 		return TokenPair{}, fmt.Errorf("generating refresh token: %w", err)
 	}
@@ -106,10 +111,11 @@ func (s *AuthService) generateTokenPair(userID string) (TokenPair, error) {
 	}, nil
 }
 
-func (s *AuthService) generateToken(userID, tokenType string, expiry time.Duration) (string, error) {
+func (s *AuthService) generateToken(userID, role, tokenType string, expiry time.Duration) (string, error) {
 	now := time.Now()
 	claims := jwt.MapClaims{
 		"sub":  userID,
+		"role": role,
 		"type": tokenType,
 		"iat":  now.Unix(),
 		"exp":  now.Add(expiry).Unix(),

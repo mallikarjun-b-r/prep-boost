@@ -38,6 +38,7 @@ func TestSignupHandler_Success(t *testing.T) {
 			return model.User{
 				ID:        "user-123",
 				Email:     email,
+				Role:      model.RoleUser,
 				CreatedAt: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC),
 				UpdatedAt: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC),
 			}, nil
@@ -106,6 +107,7 @@ func TestLoginHandler_Success(t *testing.T) {
 				ID:       "user-123",
 				Email:    email,
 				Password: string(hashed),
+				Role:     model.RoleUser,
 			}, nil
 		},
 	}
@@ -227,7 +229,7 @@ func generateTestTokens(t *testing.T, svc *service.AuthService) service.TokenPai
 	hashed, _ := bcrypt.GenerateFromPassword([]byte("password123"), bcrypt.DefaultCost)
 	mockRepo := &mockUserRepo{
 		getByEmailFn: func(_ context.Context, email string) (model.User, error) {
-			return model.User{ID: "user-123", Email: email, Password: string(hashed)}, nil
+			return model.User{ID: "user-123", Email: email, Password: string(hashed), Role: model.RoleUser}, nil
 		},
 	}
 	loginSvc := service.NewAuthService(mockRepo, testJWTSecret)
